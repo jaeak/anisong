@@ -143,6 +143,7 @@ async function loadLibrary() {
 
 // type-ahead over the library, keyboard friendly (arrows, Enter, Escape)
 function LibrarySearch({ songs, failed, onPick, onTyping }) {
+  const phone = matchMedia("(max-width: 640px)").matches; // the full hint gets cut off on phones
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -164,7 +165,7 @@ function LibrarySearch({ songs, failed, onPick, onTyping }) {
         className="lookup-input"
         placeholder={
           songs.length
-            ? `Search ${songs.length.toLocaleString()} openings by song, anime or artist`
+            ? `Search ${songs.length.toLocaleString()} openings${phone ? "" : " by song, anime or artist"}`
             : failed
               ? "Couldn't load the library. Try refreshing."
               : "Loading library…"

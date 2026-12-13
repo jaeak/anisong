@@ -482,14 +482,47 @@ h2 {
 }
 
 @media (max-width: 640px) {
+  /* phones: meters get their own full-width line under the song, so names aren't cut off */
   .row {
     grid-template-columns: 52px 1fr 44px;
+    grid-template-areas:
+      "score title play"
+      "score sub play"
+      "stats stats stats";
+    row-gap: 2px;
+  }
+  .row .info {
+    display: contents;
+  }
+  .row .score {
+    grid-area: score;
+  }
+  .row .title {
+    grid-area: title;
+    white-space: normal;
+  }
+  .row .sub {
+    grid-area: sub;
+    white-space: normal;
+  }
+  .row .play {
+    grid-area: play;
+  }
+  .row .stats {
+    grid-area: stats;
+    margin-top: 8px;
+  }
+  .meter-unit {
+    white-space: nowrap;
   }
   .rank {
     display: none;
   }
   .mascot {
-    width: 200px;
+    width: 150px;
+  }
+  .page {
+    padding-bottom: 130px; /* lets the last lines scroll up above her */
   }
   .nav-links {
     gap: 14px;

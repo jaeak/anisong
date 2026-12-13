@@ -21,7 +21,7 @@ function moodOf(song) {
   return song.mood === "sad" ? "cry" : "happy";
 }
 
-export const SCORE_CUTS = { good: 0.75, mid: 0.6 };
+export const SCORE_CUTS = { good: 0.85, mid: 0.72 };
 
 function scoreColor(score) {
   // from the library itself: a song's 5 closest OPs score 0.55-0.84, median 0.71

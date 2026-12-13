@@ -52,7 +52,7 @@ export function HowItWorks({ count, cuts }) {
         <li>
           Songs belong to their artists and labels. Previews stream from{" "}
           <a href="https://animethemes.moe">AnimeThemes</a>. No audio is stored here, and uploads are deleted right
-          after they're analysed.
+          after they're analysed. Searches are counted anonymously, with no personal details.
         </li>
         <li>
           Sound analysis by LAION's CLAP model and{" "}

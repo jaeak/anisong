@@ -28,14 +28,12 @@ def embed_song(path):
     song_vector = vectors.mean(dim=0)
     return song_vector
 
-a = embed_song("audio/fuwafuwatime.mp3")
-b = embed_song("audio/purepureheart.mp3")
-c = embed_song("audio/finale.mp3")
-print(a.shape)
+if __name__ == "__main__":
+    a = embed_song("audio/fuwafuwatime.mp3")
+    b = embed_song("audio/purepureheart.mp3")
+    c = embed_song("audio/finale.mp3")
 
-# comparing cosine similarities
-import torch.nn.functional as F
-
-print("a vs b:", F.cosine_similarity(a, b, dim=0).item())
-print("a vs c:", F.cosine_similarity(a, c, dim=0).item())
-print("b vs c:", F.cosine_similarity(b, c, dim=0).item())
+    import torch.nn.functional as F
+    print("a vs b:", F.cosine_similarity(a, b, dim=0).item())
+    print("a vs c:", F.cosine_similarity(a, c, dim=0).item())
+    print("b vs c:", F.cosine_similarity(b, c, dim=0).item())

@@ -1,0 +1,6 @@
+// Cloudflare Workers config: serves the built page (dist/) as a static site, no server code
+{
+  "name": "anisong",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}

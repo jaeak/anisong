@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { HowItWorks, About } from "./Pages.jsx";
 
-// Cut-offs are the 33rd / 66th percentiles of the 399-song library.
+// Cut-offs are the 33rd / 66th percentiles of the 5,573-song library.
 // shortcut: hard-coded from data/songs.csv, recompute if the library changes a lot
 const LEVELS = {
-  tempo: { cuts: [100, 136], words: ["Slow", "Mid", "Fast"] },
-  energy: { cuts: [0.095, 0.101], words: ["Calm", "Steady", "Intense"] },
-  brightness: { cuts: [2577, 2805], words: ["Mellow", "Warm", "Bright"] },
+  tempo: { cuts: [108, 136], words: ["Slow", "Mid", "Fast"] },
+  energy: { cuts: [0.131, 0.141], words: ["Calm", "Steady", "Intense"] },
+  brightness: { cuts: [2546, 2847], words: ["Mellow", "Warm", "Bright"] },
 };
 
 function level(kind, value) {
@@ -16,7 +16,7 @@ function level(kind, value) {
   return { i, word: LEVELS[kind].words[i] };
 }
 
-// mood comes from the backend (CLAP sad/happy prompts)
+// mood is worked out in Python (CLAP sad/happy prompts) and exported with the library
 function moodOf(song) {
   return song.mood === "sad" ? "cry" : "happy";
 }
@@ -24,7 +24,7 @@ function moodOf(song) {
 export const SCORE_CUTS = { good: 0.85, mid: 0.72 };
 
 function scoreColor(score) {
-  // from the library itself: a song's 5 closest OPs score 0.55-0.84, median 0.71
+  // from the library itself: about a quarter of top-5 matches are green, a quarter red
   if (score >= SCORE_CUTS.good) return "var(--good)";
   if (score >= SCORE_CUTS.mid) return "var(--mid)";
   return "var(--bad)";
@@ -105,8 +105,44 @@ function PlayButton({ song, playing, buffering, toggle }) {
   );
 }
 
+// Same maths as similar() in search.py, run in the browser so the site needs no server.
+// vectors.bin holds each song's centred CLAP vector, squeezed to 1 byte per number by export.py
+function similar(library, index, k = 5) {
+  const { songs, vectors, norms } = library;
+  const me = vectors.subarray(index * 512, index * 512 + 512);
+  const scores = new Float32Array(songs.length);
+  for (let i = 0; i < songs.length; i++) {
+    let dot = 0;
+    for (let d = 0, o = i * 512; d < 512; d++) dot += me[d] * vectors[o + d];
+    scores[i] = dot / (norms[i] * norms[index]);
+  }
+  const song = songs[index];
+  const results = [];
+  for (const i of [...scores.keys()].sort((a, b) => scores[b] - scores[a])) {
+    if (songs[i].title === song.title) continue; // other versions of the same song
+    results.push({ ...songs[i], score: scores[i] });
+    if (results.length === k) break;
+  }
+  return { song, labels: song, results };
+}
+
+async function loadLibrary() {
+  const [songs, buffer] = await Promise.all([
+    fetch("/library.json").then((r) => r.json()),
+    fetch("/vectors.bin").then((r) => r.arrayBuffer()),
+  ]);
+  const vectors = new Int8Array(buffer);
+  const norms = new Float32Array(songs.length);
+  for (let i = 0; i < songs.length; i++) {
+    let sum = 0;
+    for (let d = i * 512; d < i * 512 + 512; d++) sum += vectors[d] * vectors[d];
+    norms[i] = Math.sqrt(sum);
+  }
+  return { songs: songs.map((s, id) => ({ ...s, id })), vectors, norms };
+}
+
 // type-ahead over the library, keyboard friendly (arrows, Enter, Escape)
-function LibrarySearch({ songs, onPick, onTyping }) {
+function LibrarySearch({ songs, failed, onPick, onTyping }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -126,7 +162,13 @@ function LibrarySearch({ songs, onPick, onTyping }) {
       <input
         type="search"
         className="lookup-input"
-        placeholder={songs.length ? `Search ${songs.length} openings by song, anime or artist` : "Loading library…"}
+        placeholder={
+          songs.length
+            ? `Search ${songs.length.toLocaleString()} openings by song, anime or artist`
+            : failed
+              ? "Couldn't load the library. Try refreshing."
+              : "Loading library…"
+        }
         value={text}
         disabled={!songs.length}
         role="combobox"
@@ -176,17 +218,12 @@ function LibrarySearch({ songs, onPick, onTyping }) {
   );
 }
 
-function SearchPage({ songs, setMascot }) {
-  const [file, setFile] = useState(null);
+function SearchPage({ library, failed, setMascot }) {
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [dragging, setDragging] = useState(false);
   const [playing, setPlaying] = useState(null); // audio link of the song playing
   const [progress, setProgress] = useState(0);
   const [buffering, setBuffering] = useState(null); // link pressed but not playing yet
   const players = useRef(new Map()); // audio link -> its own <audio>, so it can buffer ahead
-  const input = useRef(null);
 
   // AnimeThemes takes ~1s per request and Ogg needs a few requests before it can play,
   // so every result starts buffering as soon as it appears and play is (nearly) instant
@@ -227,33 +264,9 @@ function SearchPage({ songs, setMascot }) {
     typingTimer.current = setTimeout(() => setTyping(false), 900);
   }
 
-  async function run(request) {
-    stopAll();
-    setData(null);
-    setError("");
-    setLoading(true);
-    try {
-      const res = await request();
-      if (!res.ok) throw new Error(`backend said ${res.status}`);
-      setData(await res.json());
-    } catch (e) {
-      setError(`Couldn't search that song (${e.message}). Is the backend running on port 8000?`);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function upload(f) {
-    if (!f) return;
-    setFile(f);
-    const body = new FormData();
-    body.append("file", f);
-    run(() => fetch("/search", { method: "POST", body }));
-  }
-
   function pickFromLibrary(s) {
-    setFile(null);
-    run(() => fetch(`/similar/${s.id}`));
+    stopAll();
+    setData(similar(library, s.id));
   }
 
   function toggle(link) {
@@ -271,7 +284,7 @@ function SearchPage({ songs, setMascot }) {
 
   const all = data ? [data.song, ...data.results].filter(Boolean) : [];
   const playingSong = all.find((r) => r.audio === playing);
-  const mascot = loading || typing ? "think" : playingSong ? moodOf(playingSong) : "bob";
+  const mascot = typing ? "think" : playingSong ? moodOf(playingSong) : "bob";
   useEffect(() => setMascot(mascot), [mascot, setMascot]);
 
   // start buffering every preview as soon as results arrive
@@ -282,42 +295,16 @@ function SearchPage({ songs, setMascot }) {
   return (
     <>
       <header className="hero">
-        <h1>Find openings that sound like your song</h1>
-        <p>Pick a song from the library, or drop in any audio file.</p>
+        <h1>Find openings that sound alike</h1>
+        <p>Search for an anime opening, and Anisong finds the five that sound closest to it.</p>
       </header>
 
-      <LibrarySearch songs={songs} onPick={pickFromLibrary} onTyping={noteTyping} />
-
-      <div className="or">or</div>
-
-      <button
-        className={`drop ${dragging ? "dragging" : ""}`}
-        onClick={() => input.current.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          upload(e.dataTransfer.files[0]);
-        }}
-      >
-        <span className="drop-title">{file ? file.name : "Drop a song here"}</span>
-        <span className="drop-sub">
-          {loading && file ? "Listening…" : file ? "Drop another or click to choose" : "or click to choose · mp3, ogg, wav"}
-        </span>
-      </button>
-      <input ref={input} type="file" accept="audio/*,video/mp4" hidden onChange={(e) => upload(e.target.files[0])} />
-
-      {loading && !file && <p className="status">Finding matches…</p>}
-      {error && <p className="error">{error}</p>}
+      <LibrarySearch songs={library?.songs ?? []} failed={failed} onPick={pickFromLibrary} onTyping={noteTyping} />
 
       {data && (
         <>
           <section className="you">
-            <h2>Your song</h2>
+            <h2>Your pick</h2>
             {data.song && (
               <div className={playing === data.song.audio ? "picked active" : "picked"}>
                 <span className="info">
@@ -376,7 +363,8 @@ const PAGES = [
 
 export default function App() {
   const [hash, setHash] = useState(location.hash || "#/");
-  const [songs, setSongs] = useState([]);
+  const [library, setLibrary] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [mascot, setMascot] = useState("bob");
 
   useEffect(() => {
@@ -389,10 +377,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetch("/songs")
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setSongs)
-      .catch(() => {}); // backend down: the drop zone still shows its own error
+    loadLibrary()
+      .then(setLibrary)
+      .catch(() => setFailed(true));
   }, []);
 
   const page = PAGES.some((p) => p.hash === hash) ? hash : "#/";
@@ -416,9 +403,9 @@ export default function App() {
       <main className="page">
         {/* stays mounted on other pages so results and the playing preview survive */}
         <div className="search-page" hidden={page !== "#/"}>
-          <SearchPage songs={songs} setMascot={setMascot} />
+          <SearchPage library={library} failed={failed} setMascot={setMascot} />
         </div>
-        {page === "#/how" && <HowItWorks count={songs.length} cuts={SCORE_CUTS} />}
+        {page === "#/how" && <HowItWorks count={library?.songs.length ?? 0} cuts={SCORE_CUTS} />}
         {page === "#/about" && <About />}
       </main>
       <Mascot state={mascot} />

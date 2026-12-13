@@ -6,7 +6,7 @@ export function HowItWorks({ count, cuts }) {
     <article className="doc">
       <h1>How it works</h1>
       <p>
-        You give it a song, it compares how that song <em>sounds</em> with every anime opening on{" "}
+        You pick an opening, it compares how it <em>sounds</em> with every other anime opening on{" "}
         <a href="https://animethemes.moe">AnimeThemes</a>
         {count ? ` (${count.toLocaleString()} so far)` : ""}, and shows the five closest.
       </p>
@@ -51,8 +51,7 @@ export function HowItWorks({ count, cuts }) {
       <ul className="key credits">
         <li>
           Songs belong to their artists and labels. Previews stream from{" "}
-          <a href="https://animethemes.moe">AnimeThemes</a>. No audio is stored here, and uploads are deleted right
-          after they're analysed. Searches are counted anonymously, with no personal details.
+          <a href="https://animethemes.moe">AnimeThemes</a>. No audio is stored here. Visits are counted anonymously, with no personal details.
         </li>
         <li>
           Sound analysis by LAION's CLAP model and{" "}

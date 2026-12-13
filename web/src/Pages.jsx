@@ -13,7 +13,7 @@ export function HowItWorks({ count, cuts }) {
 
       <h2>What it's based on</h2>
       <p>
-        The listening is done by <a href="https://huggingface.co/laion/clap-htsat-unfused">CLAP</a>, an AI model
+        The listening is done by <a href="https://github.com/LAION-AI/CLAP">CLAP</a>, an AI model
         from LAION trained on lots of audio paired with text descriptions. It turns each song into a "fingerprint"
         of its overall sound: the instruments, the vocals, how energetic or calm it is, the general vibe. Two songs
         match when their fingerprints are close.

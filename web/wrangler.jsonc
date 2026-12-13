@@ -2,5 +2,6 @@
 {
   "name": "anisong",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  "workers_dev": true
 }

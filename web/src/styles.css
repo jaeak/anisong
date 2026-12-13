@@ -315,19 +315,20 @@ h2 {
   background: var(--pink);
 }
 
-.legend {
-  display: flex;
-  gap: 6px 14px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-  font-size: 13px;
+.more {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  background: none;
+  border: 2px solid var(--line);
+  border-radius: 10px;
   color: var(--muted);
+  font-weight: 700;
 }
-.legend span {
-  margin-right: -8px;
-}
-.legend a {
-  margin-left: auto;
+.more:focus-visible {
+  border-color: var(--pink);
+  outline: none;
 }
 
 /* the song you picked from the library */

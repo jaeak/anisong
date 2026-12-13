@@ -107,7 +107,7 @@ function PlayButton({ song, playing, buffering, toggle }) {
 
 // Same maths as similar() in search.py, run in the browser so the site needs no server.
 // vectors.bin holds each song's centred CLAP vector, squeezed to 1 byte per number by export.py
-function similar(library, index, k = 5) {
+function similar(library, index, k = 50) {
   const { songs, vectors, norms } = library;
   const me = vectors.subarray(index * 512, index * 512 + 512);
   const scores = new Float32Array(songs.length);
@@ -220,6 +220,7 @@ function LibrarySearch({ songs, failed, onPick, onTyping }) {
 
 function SearchPage({ library, failed, setMascot }) {
   const [data, setData] = useState(null);
+  const [shown, setShown] = useState(5); // how many results are listed, "Show more" adds 5
   const [playing, setPlaying] = useState(null); // audio link of the song playing
   const [progress, setProgress] = useState(0);
   const [buffering, setBuffering] = useState(null); // link pressed but not playing yet
@@ -267,6 +268,7 @@ function SearchPage({ library, failed, setMascot }) {
   function pickFromLibrary(s) {
     stopAll();
     setData(similar(library, s.id));
+    setShown(5);
   }
 
   function toggle(link) {
@@ -287,10 +289,10 @@ function SearchPage({ library, failed, setMascot }) {
   const mascot = typing ? "think" : playingSong ? moodOf(playingSong) : "bob";
   useEffect(() => setMascot(mascot), [mascot, setMascot]);
 
-  // start buffering every preview as soon as results arrive
+  // start buffering every listed preview as soon as it appears
   useEffect(() => {
-    if (data) for (const s of [data.song, ...data.results]) if (s) playerFor(s.audio);
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (data) for (const s of [data.song, ...data.results.slice(0, shown)]) playerFor(s.audio);
+  }, [data, shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -322,7 +324,7 @@ function SearchPage({ library, failed, setMascot }) {
           <section>
             <h2>Closest openings</h2>
             <ol className="results">
-              {data.results.map((r, n) => (
+              {data.results.slice(0, shown).map((r, n) => (
                 <li key={r.audio} className={playing === r.audio ? "row active" : "row"}>
                   <span className="rank">{n + 1}</span>
                   <span className="score" style={{ color: scoreColor(r.score) }}>
@@ -341,12 +343,11 @@ function SearchPage({ library, failed, setMascot }) {
                 </li>
               ))}
             </ol>
-            <p className="legend">
-              <span style={{ color: "var(--good)" }}>■</span> close match
-              <span style={{ color: "var(--mid)" }}>■</span> somewhat
-              <span style={{ color: "var(--bad)" }}>■</span> not close
-              <a href="#/how">What do these mean?</a>
-            </p>
+            {shown < data.results.length && (
+              <button className="more" onClick={() => setShown((n) => n + 5)}>
+                Show more
+              </button>
+            )}
           </section>
         </>
       )}

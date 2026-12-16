@@ -1,4 +1,3 @@
-const ANILIST = "https://anilist.co/user/yorforager/";
 const GITHUB = "https://github.com/jaeak";
 
 export function HowItWorks({ count, cuts }) {
@@ -85,13 +84,10 @@ export function About() {
         listens to each opening and works out which ones feel alike.
       </p>
 
-      <h2>Favourite anime</h2>
+      <h2>What's next</h2>
       <p>
-        My top three are <strong>Bleach</strong>, <strong>Nisekoi</strong> and <strong>Rascal Does Not Dream</strong>.
-        I've watched the first season and the movie of Rascal three times.
-      </p>
-      <p>
-        Everything else I've watched, along with my questionable ratings, is on my <a href={ANILIST}>AniList</a>.
+        I'd like to bring back uploading your own songs by running the model right in the browser, and add endings
+        and insert songs to the library. If you have ideas, I'm happy to hear them.
       </p>
 
       <h2>Contact</h2>
